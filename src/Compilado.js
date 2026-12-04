@@ -1,5 +1,5 @@
 /**
- * Compilado (tela e exportação) e registro do dia: reuniões de equipe e atividades gerenciais.
+ * Compilado (tela e exportação) e registro do dia: atividades de equipe e atividades gerenciais.
  */
 
 function opcoesCompilado(f) {
@@ -68,7 +68,7 @@ function apiExportarCompilado(filtros) {
   });
 }
 
-// ---------- Registro do dia: reuniões de equipe e atividades gerenciais ----------
+// ---------- Registro do dia: atividades de equipe e atividades gerenciais ----------
 
 function valoresDaLista(nome) {
   return listar('LISTAS').filter(function (i) { return i.lista === nome && i.ativo === 'SIM'; }).map(function (i) { return i.valor; });

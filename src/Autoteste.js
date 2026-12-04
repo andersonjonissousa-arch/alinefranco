@@ -101,7 +101,7 @@ function testarSistema() {
       ['ENTRADA', 'SOLICITAÇÃO', 'ATENDIMENTO', 'JUSTIFICATIVA', 'DESFECHO', 'RETOMADA'].every(function (t) { return tiposHist.indexOf(t) !== -1; }),
       'Histórico: internação, solicitação, atendimentos, justificativa, desfechos e retomada', tiposHist.join(', '));
 
-    dados(apiRegistrarReuniao({ data: hojeIso, unidade_id: unidade.id, tipo: 'GRUPO', quantidade: 1 }), 'Registro do dia: reunião de equipe');
+    dados(apiRegistrarReuniao({ data: hojeIso, unidade_id: unidade.id, tipo: 'GRUPO', quantidade: 1 }), 'Registro do dia: atividade de equipe');
     dados(apiRegistrarGerencial({ data: hojeIso, tipo: 'TREINAMENTO', quantidade: 1 }), 'Registro do dia: atividade gerencial');
 
     var c = dados(apiCompilado({ ano: hojeIso.slice(0, 4), mes: String(Number(hojeIso.slice(5, 7))), eixo: 'UNIDADE', grupo: 'TODOS' }), 'Compilado mensal');

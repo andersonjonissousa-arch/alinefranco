@@ -265,7 +265,7 @@ test('montarCompilado: mensal por unidade, grupos e indicadores', () => {
   assert.equal(lin('Desfechos', '… saídas').total, 1);
   assert.equal(lin('Desfechos', '… só encerraram').total, 1);
   assert.equal(lin('Atividades assistenciais', 'DISCUSSÃO DE CASO').total, 2);
-  assert.equal(lin('Reuniões de equipe', 'GRUPO').total, 1);
+  assert.equal(lin('Atividades de equipe', 'GRUPO').total, 1);
   assert.equal(sec('Atividades gerenciais').semColunas, true);
   assert.equal(lin('Atividades gerenciais', 'TREINAMENTO').total, 4);
 

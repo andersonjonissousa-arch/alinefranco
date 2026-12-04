@@ -5,7 +5,7 @@
 var ROTULO_TABELA_AUDITORIA = {
   PACIENTES: 'Paciente', ADMISSOES: 'Admissão', ATENDIMENTOS: 'Atendimento', INTERCONSULTAS: 'Interconsulta',
   TRANSFERENCIAS: 'Transferência', DESCRICOES_DEMANDA: 'Descrição da demanda', ATIVIDADES: 'Atividade assistencial',
-  DESFECHOS_REGISTRADOS: 'Desfecho', REUNIOES: 'Reunião de equipe', GERENCIAIS: 'Atividade gerencial',
+  DESFECHOS_REGISTRADOS: 'Desfecho', REUNIOES: 'Atividade de equipe', GERENCIAIS: 'Atividade gerencial',
   PROFISSIONAIS: 'Cadastro: profissional', SETORES: 'Cadastro: setor', UNIDADES: 'Cadastro: unidade', LISTAS: 'Cadastro: lista',
   PRIORIDADES: 'Cadastro: prioridade', MOTIVOS_SOLICITACAO: 'Cadastro: motivo', JUSTIFICATIVAS: 'Cadastro: justificativa',
   FERIADOS: 'Cadastro: feriado', DESFECHOS: 'Cadastro: desfecho', PARAMETROS: 'Cadastro: parâmetro', TODAS: 'Limpeza dos dados de teste'

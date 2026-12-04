@@ -17,7 +17,7 @@ gerado automaticamente. Base de dados nova, começando do zero.
 | Atendimentos ao paciente ou à família (com quantas pessoas), profissional do login, prazo de retorno | pronto |
 | Retomada do acompanhamento na mesma admissão após desfecho psicológico | pronto |
 | Atividades assistenciais | pronto |
-| Registro do dia: reuniões de equipe por unidade e atividades gerenciais | pronto |
+| Registro do dia: atividades de equipe por unidade (reuniões, grupos, ação de humanização) e atividades gerenciais | pronto |
 | Início: indicadores do dia e lista "Para atender hoje" | pronto |
 | Gestão: pacientes por setor e unidade, interconsultas e os três prazos de cada paciente | pronto |
 | Compilado mensal por unidade e anual por mês, por grupo de profissionais, com exportação e impressão | pronto |
@@ -32,7 +32,7 @@ gerado automaticamente. Base de dados nova, começando do zero.
 5. Registre o **Desfecho da admissão** na tela Atendimentos. Alta hospitalar, óbito e transferência encerram a internação. Um desfecho psicológico permite retomar o acompanhamento na mesma admissão quando o paciente permanece internado.
 6. Se o paciente voltar ao hospital depois de uma saída, abra uma **nova admissão**. Os atendimentos e desfechos anteriores continuam no histórico da internação original, acessível em Admissões.
 
-Início e Gestão abrem diretamente a tela Atendimentos ao selecionar um paciente. Reuniões de equipe e atividades gerenciais continuam em Registro do dia. Ao acessar o sistema atualizado, a aba INTERCONSULTAS é criada automaticamente. Solicitações antigas são incorporadas uma única vez, sem apagar as colunas ou registros existentes.
+Início e Gestão abrem diretamente a tela Atendimentos ao selecionar um paciente. Atividades de equipe e atividades gerenciais continuam em Registro do dia. Ao acessar o sistema atualizado, a aba INTERCONSULTAS é criada automaticamente. Solicitações antigas são incorporadas uma única vez, sem apagar as colunas ou registros existentes.
 
 ## Regras principais
 
@@ -108,7 +108,7 @@ painel de prazos já filtrado), e a lista do que vence hoje ou amanhã ou está 
   distribuições (tipo, motivo e prioridade da solicitação, para quem, descrição da demanda, prioridade
   do seguimento); 1º atendimento no prazo (com % e média de dias);
   resposta à solicitação no prazo (com % geral e por prioridade e média de dias úteis); retornos no prazo
-  da justificativa; desfechos; atividades assistenciais; reuniões de equipe; atividades gerenciais.
+  da justificativa; desfechos; atividades assistenciais; atividades de equipe; atividades gerenciais.
 - **Atendimentos por tipo da solicitação:** cada atendimento registrado conta 1, por tipo (interconsulta, equipe, busca ativa, espontânea, seguimento psicológico), pela data e unidade do atendimento e com o filtro de profissionais. A seção **Tipo de solicitação** continua contando as interconsultas registradas.
 - **Datas usadas:** atendimentos, atividades e reuniões pela data do registro; admissões e 1º
   atendimento pela data de admissão; desfechos pela data do desfecho; descrição da demanda pela data e

@@ -6,7 +6,7 @@
     DESCRICAO_DEMANDA: 'Descrição da demanda',
     NECESSIDADE_ACOMPANHAMENTO: 'Necessidade de acompanhamento',
     ATIVIDADE_ASSISTENCIAL: 'Atividades assistenciais',
-    REUNIAO_EQUIPE: 'Reuniões de equipe',
+    REUNIAO_EQUIPE: 'Atividades de equipe',
     ATIVIDADE_GERENCIAL: 'Atividades gerenciais'
   };
 
@@ -2048,7 +2048,7 @@
     return area;
   }
 
-  // ---------- Registro do dia: reuniões de equipe e atividades gerenciais ----------
+  // ---------- Registro do dia: atividades de equipe e atividades gerenciais ----------
 
   function telaRegistro() {
     var main = tela('Registro do dia');
@@ -2093,7 +2093,7 @@
       listas.textContent = '';
       var p = dados.mes.split('-');
       listas.appendChild(h('h2', { class: 'subtitulo-secao' }, 'Registros de ' + NOMES_MESES[Number(p[1]) - 1].toLowerCase() + ' de ' + p[0]));
-      listas.appendChild(tabela('Reuniões de equipe', dados.reunioes, [
+      listas.appendChild(tabela('Atividades de equipe', dados.reunioes, [
         function (r) { return dataBr(r.data); }, function (r) { return r.unidade_nome; }, function (r) { return r.tipo; },
         function (r) { return r.quantidade; }, function (r) { return r.profissional_nome; }], 'apiExcluirReuniao'));
       listas.appendChild(tabela('Atividades gerenciais', dados.gerenciais, [
@@ -2102,9 +2102,9 @@
     }
 
     main.appendChild(h('p', { class: 'suave' }, 'Atendimentos e atividades assistenciais são registrados dentro de cada admissão.'));
-    main.appendChild(formulario('Reunião de equipe', 'apiRegistrarReuniao', [
+    main.appendChild(formulario('Atividade de equipe', 'apiRegistrarReuniao', [
       campo('Unidade', seletor('unidade_id', opcoesUnidades(), '')),
-      campo('Tipo', seletor('tipo', opcoesLista('REUNIAO_EQUIPE'), ''))], 'Reunião registrada.'));
+      campo('Tipo', seletor('tipo', opcoesLista('REUNIAO_EQUIPE'), ''))], 'Atividade de equipe registrada.'));
     main.appendChild(formulario('Atividade gerencial', 'apiRegistrarGerencial', [
       campo('Atividade', seletor('tipo', opcoesLista('ATIVIDADE_GERENCIAL'), ''))], 'Atividade registrada.'));
     main.appendChild(listas);

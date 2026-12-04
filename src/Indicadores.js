@@ -264,12 +264,12 @@ function montarCompilado(dados, op) {
       .filter(Boolean).join(' ')
   });
 
-  // 6. Atividades assistenciais e 7. reuniões de equipe
+  // 6. Atividades assistenciais e 7. atividades de equipe (antes "reuniões de equipe")
   var ativ = dados.atividades.filter(function (a) { return aceita(a.data, a.unidade_id) && noGrupo(a.categoria, grupo); });
   secao('Atividades assistenciais', distribuicao(ativ, function (a) { return a.tipo; }, listas.ATIVIDADE_ASSISTENCIAL,
     function (a) { return chave(a.data, a.unidade_id); }, qtd));
   var reun = dados.reunioes.filter(function (r) { return aceita(r.data, r.unidade_id) && noGrupo(r.categoria, grupo); });
-  secao('Reuniões de equipe', distribuicao(reun, function (r) { return r.tipo; }, listas.REUNIAO_EQUIPE,
+  secao('Atividades de equipe', distribuicao(reun, function (r) { return r.tipo; }, listas.REUNIAO_EQUIPE,
     function (r) { return chave(r.data, r.unidade_id); }, qtd));
 
   // 8. Atividades gerenciais: não têm unidade, então no mensal aparecem só com o total.

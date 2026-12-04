@@ -105,6 +105,11 @@ function semearListas() {
         var ordem = existentes.reduce(function (m, x) { return Math.max(m, Number(x.ordem) || 0); }, 0) + 1;
         existentes.push(inserir('LISTAS', { lista: lista, valor: valor, ordem: ordem, ativo: 'SIM' }));
       });
+      (ITENS_DE_LISTA_RETIRADOS[lista] || []).forEach(function (valor) {
+        existentes.forEach(function (x) {
+          if (x.ativo !== 'NÃO' && normalizarTexto(x.valor) === normalizarTexto(valor)) atualizar('LISTAS', x.id, { ativo: 'NÃO' });
+        });
+      });
       return;
     }
     var linhas = LISTAS_INICIAIS[lista].map(function (valor, i) {

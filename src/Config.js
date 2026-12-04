@@ -85,7 +85,7 @@ var TABELAS = {
   ],
   // Atividades assistenciais da admissão (ficha de admissão, discussão de caso, visitas...).
   ATIVIDADES: ['id', 'admissao_id', 'unidade_id', 'data', 'tipo', 'quantidade', 'profissional_id', 'categoria', 'criado_por', 'criado_em'],
-  // Reuniões de equipe por unidade.
+  // Atividades de equipe (reuniões, grupos, ações de humanização...) por unidade.
   REUNIOES: ['id', 'data', 'unidade_id', 'tipo', 'quantidade', 'profissional_id', 'categoria', 'criado_por', 'criado_em'],
   // Atividades gerenciais do serviço.
   GERENCIAIS: ['id', 'data', 'tipo', 'quantidade', 'profissional_id', 'categoria', 'criado_por', 'criado_em'],
@@ -134,17 +134,22 @@ var LISTAS_INICIAIS = {
     'VISITA VIRTUAL', 'PRONTUÁRIO AFETIVO', 'INTERVENÇÃO CONJUNTA', 'ACOLHIMENTO AO ÓBITO',
     'ENCAMINHAMENTO / RELATÓRIO PSICOLÓGICO'
   ],
-  REUNIAO_EQUIPE: ['REUNIÃO MULTIPROFISSIONAL', 'TIME DE LIDERANÇA', 'GRUPO', 'SUPERVISÃO'],
+  REUNIAO_EQUIPE: ['REUNIÃO MULTIPROFISSIONAL', 'TIME DE LIDERANÇA', 'GRUPO', 'SUPERVISÃO', 'AÇÃO DE HUMANIZAÇÃO'],
   ATIVIDADE_GERENCIAL: [
     'REUNIÃO PSICOLOGIA', 'REUNIÃO ESTÁGIO', 'REUNIÃO GESTORES', 'REUNIÃO DIREÇÃO', 'REUNIÃO NUGESP',
     'ASSESSORIA', 'COMISSÕES - BIOÉTICA / CUIDAR + / COSEP / E - DOT', 'TREINAMENTO',
-    'TIME JORNADA DO CUIDADO', 'REABILITA SEPSE', 'PSI ISGH', 'VISITA TÉCNICA', 'ESTUDO DE CASO PSI + SS',
-    'AÇÃO DE HUMANIZAÇÃO'
+    'TIME JORNADA DO CUIDADO', 'REABILITA SEPSE', 'PSI ISGH', 'VISITA TÉCNICA', 'ESTUDO DE CASO PSI + SS'
   ]
 };
 
 /** Itens de lista acrescentados em versões novas: o "configurar" inclui em bancos já em uso, se faltarem. */
-var ITENS_DE_LISTA_GARANTIDOS = { ATIVIDADE_GERENCIAL: ['AÇÃO DE HUMANIZAÇÃO'] };
+var ITENS_DE_LISTA_GARANTIDOS = { REUNIAO_EQUIPE: ['AÇÃO DE HUMANIZAÇÃO'] };
+
+/**
+ * Itens que saíram de uma lista: o "configurar" os desativa em bancos já em uso. Os registros antigos
+ * continuam no compilado. "AÇÃO DE HUMANIZAÇÃO" passou para as atividades de equipe, que guardam a unidade.
+ */
+var ITENS_DE_LISTA_RETIRADOS = { ATIVIDADE_GERENCIAL: ['AÇÃO DE HUMANIZAÇÃO'] };
 
 /** Desfechos: os que encerram a admissão (paciente saiu do hospital) e os que encerram só o acompanhamento. */
 var DESFECHOS_INICIAIS = [

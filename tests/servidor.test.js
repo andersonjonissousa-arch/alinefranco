@@ -590,7 +590,7 @@ test('registro do dia: reuniões e atividades gerenciais, com exclusão só pelo
 
   ctx.novaExecucao();
   const c = ctx.apiCompilado({ ano: '2026', mes: '10', eixo: 'UNIDADE' }).dados;
-  const grupo = c.secoes.find((s) => s.titulo === 'Reuniões de equipe').linhas.find((l) => l.rotulo === 'GRUPO');
+  const grupo = c.secoes.find((s) => s.titulo === 'Atividades de equipe').linhas.find((l) => l.rotulo === 'GRUPO');
   assert.equal(grupo.total, 2);
 });
 
@@ -2472,33 +2472,45 @@ test('atendimento à família: a quantidade é gravada na planilha como número,
   assert.equal(typeof q, 'number');
 });
 
-test('atividade gerencial: "AÇÃO DE HUMANIZAÇÃO" na lista nova e em banco já em uso, sem duplicar, e conta no compilado', () => {
+test('"AÇÃO DE HUMANIZAÇÃO" fica nas atividades de equipe (com unidade) e sai das gerenciais, em banco novo e em uso', () => {
   const { ctx } = carregarSistema();
   ctx.configurar();
-  const lista = () => { ctx.novaExecucao(); return ctx.listar('LISTAS').filter(l => l.lista === 'ATIVIDADE_GERENCIAL'); };
-  assert.ok(lista().some(l => l.valor === 'AÇÃO DE HUMANIZAÇÃO'));
-  // Banco de antes: a lista sem o item novo.
-  ctx.comTrava(() => ctx.excluir('LISTAS', ctx.listar('LISTAS').find(l => l.valor === 'AÇÃO DE HUMANIZAÇÃO').id));
-  const antes = lista().length;
-  assert.ok(!lista().some(l => l.valor === 'AÇÃO DE HUMANIZAÇÃO'));
+  const lista = (nome) => { ctx.novaExecucao(); return ctx.listar('LISTAS').filter(l => l.lista === nome); };
+  const hum = (nome) => lista(nome).filter(l => l.valor === 'AÇÃO DE HUMANIZAÇÃO');
+  assert.equal(hum('REUNIAO_EQUIPE').length, 1);
+  assert.equal(hum('REUNIAO_EQUIPE')[0].ativo, 'SIM');
+  assert.equal(hum('ATIVIDADE_GERENCIAL').length, 0, 'Banco novo não tem o item nas gerenciais');
+  // Banco de antes: o item nas gerenciais (versão de hoje cedo) e ausente das atividades de equipe.
+  ctx.comTrava(() => {
+    ctx.excluir('LISTAS', hum('REUNIAO_EQUIPE')[0].id);
+    ctx.inserir('LISTAS', { lista: 'ATIVIDADE_GERENCIAL', valor: 'AÇÃO DE HUMANIZAÇÃO', ordem: 99, ativo: 'SIM' });
+  });
+  ctx.novaExecucao();
+  const g = ctx.apiRegistrarGerencial({ data: '2026-12-03', tipo: 'AÇÃO DE HUMANIZAÇÃO', quantidade: '1' });
+  assert.equal(g.ok, true, g.erro);
+  const antesEquipe = lista('REUNIAO_EQUIPE').length;
   ctx.novaExecucao();
   ctx.configurar();
-  assert.equal(lista().length, antes + 1);
-  const nova = lista().find(l => l.valor === 'AÇÃO DE HUMANIZAÇÃO');
+  assert.equal(lista('REUNIAO_EQUIPE').length, antesEquipe + 1);
+  const nova = hum('REUNIAO_EQUIPE')[0];
   assert.equal(nova.ativo, 'SIM');
-  assert.equal(Number(nova.ordem), Math.max(...lista().filter(l => l.id !== nova.id).map(l => Number(l.ordem))) + 1, 'Entra no fim da lista');
+  assert.equal(Number(nova.ordem), Math.max(...lista('REUNIAO_EQUIPE').filter(l => l.id !== nova.id).map(l => Number(l.ordem))) + 1, 'Entra no fim da lista');
+  assert.equal(hum('ATIVIDADE_GERENCIAL')[0].ativo, 'NÃO', 'Sai das opções das gerenciais');
   ctx.novaExecucao();
   ctx.configurar();
-  assert.equal(lista().length, antes + 1, 'Rodar de novo não duplica');
-  // Registro do dia e compilado.
+  assert.equal(lista('REUNIAO_EQUIPE').length, antesEquipe + 1, 'Rodar de novo não duplica');
+  // Registro com a unidade e compilado.
   ctx.novaExecucao();
-  const r = ctx.apiRegistrarGerencial({ data: '2026-12-04', tipo: 'AÇÃO DE HUMANIZAÇÃO', quantidade: '2' });
+  const unidade = ctx.listar('UNIDADES')[0];
+  const r = ctx.apiRegistrarReuniao({ data: '2026-12-04', unidade_id: unidade.id, tipo: 'AÇÃO DE HUMANIZAÇÃO', quantidade: '2' });
   assert.equal(r.ok, true, r.erro);
   ctx.novaExecucao();
-  const c = ctx.apiCompilado({ ano: '2026', mes: '12', eixo: 'UNIDADE', grupo: 'TODOS' }).dados;
-  const sec = c.secoes.find(s => s.titulo === 'Atividades gerenciais');
-  assert.equal(sec.linhas.find(l => l.rotulo === 'AÇÃO DE HUMANIZAÇÃO').total, 2);
-  // Tipo fora da lista continua recusado.
+  assert.equal(ctx.apiRegistrarGerencial({ data: '2026-12-04', tipo: 'AÇÃO DE HUMANIZAÇÃO', quantidade: '1' }).ok, false, 'Não aceita mais como gerencial');
   ctx.novaExecucao();
-  assert.equal(ctx.apiRegistrarGerencial({ data: '2026-12-04', tipo: 'INVENTADA', quantidade: '1' }).ok, false);
+  const c = ctx.apiCompilado({ ano: '2026', mes: '12', eixo: 'UNIDADE', grupo: 'TODOS' }).dados;
+  const linha = c.secoes.find(s => s.titulo === 'Atividades de equipe').linhas.find(l => l.rotulo === 'AÇÃO DE HUMANIZAÇÃO');
+  assert.equal(linha.total, 2);
+  assert.equal(linha.valores[c.colunas.findIndex(col => col.chave === String(unidade.id))], 2, 'Conta na unidade');
+  const antiga = c.secoes.find(s => s.titulo === 'Atividades gerenciais').linhas.find(l => l.rotulo === 'AÇÃO DE HUMANIZAÇÃO');
+  assert.equal(antiga.total, 1, 'O registro antigo como gerencial continua contado');
 });

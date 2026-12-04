@@ -88,7 +88,7 @@ var TABELAS = {
   ],
   // Atividades assistenciais da admissão (ficha de admissão, discussão de caso, visitas...).
   ATIVIDADES: ['id', 'admissao_id', 'unidade_id', 'data', 'tipo', 'quantidade', 'profissional_id', 'categoria', 'criado_por', 'criado_em'],
-  // Reuniões de equipe por unidade.
+  // Atividades de equipe (reuniões, grupos, ações de humanização...) por unidade.
   REUNIOES: ['id', 'data', 'unidade_id', 'tipo', 'quantidade', 'profissional_id', 'categoria', 'criado_por', 'criado_em'],
   // Atividades gerenciais do serviço.
   GERENCIAIS: ['id', 'data', 'tipo', 'quantidade', 'profissional_id', 'categoria', 'criado_por', 'criado_em'],
@@ -137,17 +137,22 @@ var LISTAS_INICIAIS = {
     'VISITA VIRTUAL', 'PRONTUÁRIO AFETIVO', 'INTERVENÇÃO CONJUNTA', 'ACOLHIMENTO AO ÓBITO',
     'ENCAMINHAMENTO / RELATÓRIO PSICOLÓGICO'
   ],
-  REUNIAO_EQUIPE: ['REUNIÃO MULTIPROFISSIONAL', 'TIME DE LIDERANÇA', 'GRUPO', 'SUPERVISÃO'],
+  REUNIAO_EQUIPE: ['REUNIÃO MULTIPROFISSIONAL', 'TIME DE LIDERANÇA', 'GRUPO', 'SUPERVISÃO', 'AÇÃO DE HUMANIZAÇÃO'],
   ATIVIDADE_GERENCIAL: [
     'REUNIÃO PSICOLOGIA', 'REUNIÃO ESTÁGIO', 'REUNIÃO GESTORES', 'REUNIÃO DIREÇÃO', 'REUNIÃO NUGESP',
     'ASSESSORIA', 'COMISSÕES - BIOÉTICA / CUIDAR + / COSEP / E - DOT', 'TREINAMENTO',
-    'TIME JORNADA DO CUIDADO', 'REABILITA SEPSE', 'PSI ISGH', 'VISITA TÉCNICA', 'ESTUDO DE CASO PSI + SS',
-    'AÇÃO DE HUMANIZAÇÃO'
+    'TIME JORNADA DO CUIDADO', 'REABILITA SEPSE', 'PSI ISGH', 'VISITA TÉCNICA', 'ESTUDO DE CASO PSI + SS'
   ]
 };
 
 /** Itens de lista acrescentados em versões novas: o "configurar" inclui em bancos já em uso, se faltarem. */
-var ITENS_DE_LISTA_GARANTIDOS = { ATIVIDADE_GERENCIAL: ['AÇÃO DE HUMANIZAÇÃO'] };
+var ITENS_DE_LISTA_GARANTIDOS = { REUNIAO_EQUIPE: ['AÇÃO DE HUMANIZAÇÃO'] };
+
+/**
+ * Itens que saíram de uma lista: o "configurar" os desativa em bancos já em uso. Os registros antigos
+ * continuam no compilado. "AÇÃO DE HUMANIZAÇÃO" passou para as atividades de equipe, que guardam a unidade.
+ */
+var ITENS_DE_LISTA_RETIRADOS = { ATIVIDADE_GERENCIAL: ['AÇÃO DE HUMANIZAÇÃO'] };
 
 /** Desfechos: os que encerram a admissão (paciente saiu do hospital) e os que encerram só o acompanhamento. */
 var DESFECHOS_INICIAIS = [
@@ -1057,12 +1062,12 @@ function montarCompilado(dados, op) {
       .filter(Boolean).join(' ')
   });
 
-  // 6. Atividades assistenciais e 7. reuniões de equipe
+  // 6. Atividades assistenciais e 7. atividades de equipe (antes "reuniões de equipe")
   var ativ = dados.atividades.filter(function (a) { return aceita(a.data, a.unidade_id) && noGrupo(a.categoria, grupo); });
   secao('Atividades assistenciais', distribuicao(ativ, function (a) { return a.tipo; }, listas.ATIVIDADE_ASSISTENCIAL,
     function (a) { return chave(a.data, a.unidade_id); }, qtd));
   var reun = dados.reunioes.filter(function (r) { return aceita(r.data, r.unidade_id) && noGrupo(r.categoria, grupo); });
-  secao('Reuniões de equipe', distribuicao(reun, function (r) { return r.tipo; }, listas.REUNIAO_EQUIPE,
+  secao('Atividades de equipe', distribuicao(reun, function (r) { return r.tipo; }, listas.REUNIAO_EQUIPE,
     function (r) { return chave(r.data, r.unidade_id); }, qtd));
 
   // 8. Atividades gerenciais: não têm unidade, então no mensal aparecem só com o total.
@@ -1974,6 +1979,11 @@ function semearListas() {
         if (tem) return;
         var ordem = existentes.reduce(function (m, x) { return Math.max(m, Number(x.ordem) || 0); }, 0) + 1;
         existentes.push(inserir('LISTAS', { lista: lista, valor: valor, ordem: ordem, ativo: 'SIM' }));
+      });
+      (ITENS_DE_LISTA_RETIRADOS[lista] || []).forEach(function (valor) {
+        existentes.forEach(function (x) {
+          if (x.ativo !== 'NÃO' && normalizarTexto(x.valor) === normalizarTexto(valor)) atualizar('LISTAS', x.id, { ativo: 'NÃO' });
+        });
       });
       return;
     }
@@ -3664,7 +3674,7 @@ function apiExcluirInterconsulta(id) {
 
 // ===== Compilado.js =====
 /**
- * Compilado (tela e exportação) e registro do dia: reuniões de equipe e atividades gerenciais.
+ * Compilado (tela e exportação) e registro do dia: atividades de equipe e atividades gerenciais.
  */
 
 function opcoesCompilado(f) {
@@ -3733,7 +3743,7 @@ function apiExportarCompilado(filtros) {
   });
 }
 
-// ---------- Registro do dia: reuniões de equipe e atividades gerenciais ----------
+// ---------- Registro do dia: atividades de equipe e atividades gerenciais ----------
 
 function valoresDaLista(nome) {
   return listar('LISTAS').filter(function (i) { return i.lista === nome && i.ativo === 'SIM'; }).map(function (i) { return i.valor; });
@@ -4092,7 +4102,7 @@ function eventosDaInternacao_(det) {
 var ROTULO_TABELA_AUDITORIA = {
   PACIENTES: 'Paciente', ADMISSOES: 'Admissão', ATENDIMENTOS: 'Atendimento', INTERCONSULTAS: 'Interconsulta',
   TRANSFERENCIAS: 'Transferência', DESCRICOES_DEMANDA: 'Descrição da demanda', ATIVIDADES: 'Atividade assistencial',
-  DESFECHOS_REGISTRADOS: 'Desfecho', REUNIOES: 'Reunião de equipe', GERENCIAIS: 'Atividade gerencial',
+  DESFECHOS_REGISTRADOS: 'Desfecho', REUNIOES: 'Atividade de equipe', GERENCIAIS: 'Atividade gerencial',
   PROFISSIONAIS: 'Cadastro: profissional', SETORES: 'Cadastro: setor', UNIDADES: 'Cadastro: unidade', LISTAS: 'Cadastro: lista',
   PRIORIDADES: 'Cadastro: prioridade', MOTIVOS_SOLICITACAO: 'Cadastro: motivo', JUSTIFICATIVAS: 'Cadastro: justificativa',
   FERIADOS: 'Cadastro: feriado', DESFECHOS: 'Cadastro: desfecho', PARAMETROS: 'Cadastro: parâmetro', TODAS: 'Limpeza dos dados de teste'
@@ -4322,7 +4332,7 @@ function testarSistema() {
       ['ENTRADA', 'SOLICITAÇÃO', 'ATENDIMENTO', 'JUSTIFICATIVA', 'DESFECHO', 'RETOMADA'].every(function (t) { return tiposHist.indexOf(t) !== -1; }),
       'Histórico: internação, solicitação, atendimentos, justificativa, desfechos e retomada', tiposHist.join(', '));
 
-    dados(apiRegistrarReuniao({ data: hojeIso, unidade_id: unidade.id, tipo: 'GRUPO', quantidade: 1 }), 'Registro do dia: reunião de equipe');
+    dados(apiRegistrarReuniao({ data: hojeIso, unidade_id: unidade.id, tipo: 'GRUPO', quantidade: 1 }), 'Registro do dia: atividade de equipe');
     dados(apiRegistrarGerencial({ data: hojeIso, tipo: 'TREINAMENTO', quantidade: 1 }), 'Registro do dia: atividade gerencial');
 
     var c = dados(apiCompilado({ ano: hojeIso.slice(0, 4), mes: String(Number(hojeIso.slice(5, 7))), eixo: 'UNIDADE', grupo: 'TODOS' }), 'Compilado mensal');
