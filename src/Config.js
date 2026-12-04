@@ -138,9 +138,13 @@ var LISTAS_INICIAIS = {
   ATIVIDADE_GERENCIAL: [
     'REUNIÃO PSICOLOGIA', 'REUNIÃO ESTÁGIO', 'REUNIÃO GESTORES', 'REUNIÃO DIREÇÃO', 'REUNIÃO NUGESP',
     'ASSESSORIA', 'COMISSÕES - BIOÉTICA / CUIDAR + / COSEP / E - DOT', 'TREINAMENTO',
-    'TIME JORNADA DO CUIDADO', 'REABILITA SEPSE', 'PSI ISGH', 'VISITA TÉCNICA', 'ESTUDO DE CASO PSI + SS'
+    'TIME JORNADA DO CUIDADO', 'REABILITA SEPSE', 'PSI ISGH', 'VISITA TÉCNICA', 'ESTUDO DE CASO PSI + SS',
+    'AÇÃO DE HUMANIZAÇÃO'
   ]
 };
+
+/** Itens de lista acrescentados em versões novas: o "configurar" inclui em bancos já em uso, se faltarem. */
+var ITENS_DE_LISTA_GARANTIDOS = { ATIVIDADE_GERENCIAL: ['AÇÃO DE HUMANIZAÇÃO'] };
 
 /** Desfechos: os que encerram a admissão (paciente saiu do hospital) e os que encerram só o acompanhamento. */
 var DESFECHOS_INICIAIS = [

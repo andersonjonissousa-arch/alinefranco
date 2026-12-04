@@ -2471,3 +2471,34 @@ test('atendimento à família: a quantidade é gravada na planilha como número,
   assert.equal(q, 3);
   assert.equal(typeof q, 'number');
 });
+
+test('atividade gerencial: "AÇÃO DE HUMANIZAÇÃO" na lista nova e em banco já em uso, sem duplicar, e conta no compilado', () => {
+  const { ctx } = carregarSistema();
+  ctx.configurar();
+  const lista = () => { ctx.novaExecucao(); return ctx.listar('LISTAS').filter(l => l.lista === 'ATIVIDADE_GERENCIAL'); };
+  assert.ok(lista().some(l => l.valor === 'AÇÃO DE HUMANIZAÇÃO'));
+  // Banco de antes: a lista sem o item novo.
+  ctx.comTrava(() => ctx.excluir('LISTAS', ctx.listar('LISTAS').find(l => l.valor === 'AÇÃO DE HUMANIZAÇÃO').id));
+  const antes = lista().length;
+  assert.ok(!lista().some(l => l.valor === 'AÇÃO DE HUMANIZAÇÃO'));
+  ctx.novaExecucao();
+  ctx.configurar();
+  assert.equal(lista().length, antes + 1);
+  const nova = lista().find(l => l.valor === 'AÇÃO DE HUMANIZAÇÃO');
+  assert.equal(nova.ativo, 'SIM');
+  assert.equal(Number(nova.ordem), Math.max(...lista().filter(l => l.id !== nova.id).map(l => Number(l.ordem))) + 1, 'Entra no fim da lista');
+  ctx.novaExecucao();
+  ctx.configurar();
+  assert.equal(lista().length, antes + 1, 'Rodar de novo não duplica');
+  // Registro do dia e compilado.
+  ctx.novaExecucao();
+  const r = ctx.apiRegistrarGerencial({ data: '2026-12-04', tipo: 'AÇÃO DE HUMANIZAÇÃO', quantidade: '2' });
+  assert.equal(r.ok, true, r.erro);
+  ctx.novaExecucao();
+  const c = ctx.apiCompilado({ ano: '2026', mes: '12', eixo: 'UNIDADE', grupo: 'TODOS' }).dados;
+  const sec = c.secoes.find(s => s.titulo === 'Atividades gerenciais');
+  assert.equal(sec.linhas.find(l => l.rotulo === 'AÇÃO DE HUMANIZAÇÃO').total, 2);
+  // Tipo fora da lista continua recusado.
+  ctx.novaExecucao();
+  assert.equal(ctx.apiRegistrarGerencial({ data: '2026-12-04', tipo: 'INVENTADA', quantidade: '1' }).ok, false);
+});

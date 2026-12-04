@@ -97,7 +97,16 @@ function semearSetoresEUnidades() {
 function semearListas() {
   Object.keys(LISTAS_INICIAIS).forEach(function (lista) {
     var existentes = listar('LISTAS').filter(function (x) { return x.lista === lista; });
-    if (existentes.length) return;
+    if (existentes.length) {
+      // Lista já em uso: só acrescenta os itens novos que faltam, no fim, sem mexer nos existentes.
+      (ITENS_DE_LISTA_GARANTIDOS[lista] || []).forEach(function (valor) {
+        var tem = existentes.some(function (x) { return normalizarTexto(x.valor) === normalizarTexto(valor); });
+        if (tem) return;
+        var ordem = existentes.reduce(function (m, x) { return Math.max(m, Number(x.ordem) || 0); }, 0) + 1;
+        existentes.push(inserir('LISTAS', { lista: lista, valor: valor, ordem: ordem, ativo: 'SIM' }));
+      });
+      return;
+    }
     var linhas = LISTAS_INICIAIS[lista].map(function (valor, i) {
       return [novoId(), lista, valor, i + 1, 'SIM'];
     });
