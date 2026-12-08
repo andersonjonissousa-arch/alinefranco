@@ -1333,3 +1333,47 @@ test('desfecho: confirma com nome e prontuário e oferece desfazer quando foi la
   assert.equal(tela.pedidos[0].nome, 'apiDesfazerDesfecho');
   assert.deepEqual(tela.pedidos[0].args, ['adm1']);
 });
+
+test('coordenação corrige a data do atendimento e da retomada ali mesmo; a profissional não vê o botão', async () => {
+  const tela = carregar();
+  const det = detalhe({ status: status.acompanhamento, retomado_em: '2026-10-19' });
+  det.atendimentos.push({ id: 'at-data', data: '2026-10-20', hora: '10:00', publico: 'PACIENTE', categoria: 'PROFISSIONAL DA EMPRESA', profissional_nome: 'PROFISSIONAL TESTE', conta_prazo: 'SIM' });
+  tela.ctx.desenharAtendimento(det);
+  assert.match(tela.conteudo.textContent, /Acompanhamento retomado em 19\/10\/2026/);
+  const botoes = () => tela.todos().filter(el => el.tagName === 'BUTTON' && el.textContent === 'corrigir data');
+  assert.equal(botoes().length, 2);
+
+  // Retomada (o primeiro botão, no cabeçalho): só a data.
+  botoes()[0].emitir('click');
+  const formRetomada = tela.todos().find(el => el.tagName === 'FORM' && el.parentNode && el.parentNode.className === 'corrigir-data');
+  assert.equal(formRetomada.elements.some(el => el.name === 'hora'), false);
+  preencher(formRetomada, 'data', '2026-10-16');
+  formRetomada.emitir('submit');
+  assert.equal(tela.pedidos[0].nome, 'apiCorrigirDataRetomada');
+  assert.deepEqual({ ...tela.pedidos[0].args[0] }, { data: '2026-10-16', id: 'adm1' });
+  await tela.responder(0, det);
+
+  // Atendimento: data e hora.
+  tela.todos().filter(el => el.tagName === 'BUTTON' && el.textContent === 'corrigir data')[1].emitir('click');
+  const formAt = tela.todos().find(el => el.tagName === 'FORM' && el.elements.some(e => e.name === 'hora') && el.parentNode.className === 'corrigir-data');
+  assert.equal(formAt.elements.find(e => e.name === 'data').value, '2026-10-20');
+  preencher(formAt, 'data', '2026-10-19');
+  preencher(formAt, 'hora', '18:30');
+  formAt.emitir('submit');
+  assert.equal(tela.pedidos[1].nome, 'apiCorrigirDataAtendimento');
+  assert.deepEqual({ ...tela.pedidos[1].args[0] }, { data: '2026-10-19', hora: '18:30', id: 'at-data' });
+
+  const prof = carregar();
+  prof.ctx.estado.usuario.perfil = 'PROFISSIONAL';
+  prof.ctx.desenharAtendimento(det);
+  assert.equal(prof.todos().some(el => el.tagName === 'BUTTON' && el.textContent === 'corrigir data'), false);
+});
+
+test('retomada: a data começa vazia, para não ficar a de hoje sem querer', () => {
+  const tela = carregar();
+  tela.ctx.desenharAtendimento(detalhe({ status: status.acompanhamentoEncerrado, desfecho_id: 'd1', desfecho_nome: 'ALTA PSICOLÓGICA', data_desfecho: '2026-10-15' }));
+  const form = formularioCom(tela, 'justificativa_id');
+  const data = form.elements.find(el => el.name === 'data');
+  assert.equal(data.value, '');
+  assert.notEqual(data.required, undefined, 'Continua obrigatória');
+});

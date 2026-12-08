@@ -1408,6 +1408,8 @@
       a.resposta_no_prazo ? info('Solicitação', infoResposta(a)) : null,
       info('Justificativa', a.justificativa_nome ? a.justificativa_nome + (a.prioridade_demanda ? ' · ' + a.prioridade_demanda.toLowerCase() : '') : '—'),
       a.status === st.acompanhamento ? info('Próximo retorno', dataBr(a.proximo_prazo) || '—') : null,
+      a.retomado_em ? info('Acompanhamento retomado em', dataBr(a.retomado_em), ' ', ehCoordenacao()
+        ? botaoCorrigirData('da retomada', { data: a.retomado_em }, 'apiCorrigirDataRetomada', a.id, false) : null) : null,
       selo(a.situacao), seloStatus(a),
       h('button', { class: 'btn sec', type: 'button', onclick: function () { abrir('admissoes', { id: a.id }); } }, 'Consultar dados da entrada'),
       botaoHistorico(a.paciente_id, { nome: 'atendimentos', arg: { id: a.id } })));
@@ -1713,7 +1715,8 @@
   function formularioRetomada(a) {
     var navegacao = estado.navegacao;
     var form = h('form', { class: 'linha' },
-      campo('Data da retomada', h('input', { name: 'data', type: 'date', value: estado.cad.hoje, max: estado.cad.hoje, required: true })),
+      // Sem data pré-preenchida: com a de hoje já marcada, a retomada de dias antes acabava registrada com a data errada.
+      campo('Data da retomada', h('input', { name: 'data', type: 'date', value: '', max: estado.cad.hoje, required: true })),
       campo('Justificativa', seletor('justificativa_id', opcoesJustificativas(), a.justificativa_id)));
     var botao = h('button', { class: 'btn', type: 'submit' }, 'Retomar acompanhamento');
     form.appendChild(botao);
@@ -1813,6 +1816,36 @@
     return h('div', { class: 'cartao' }, h('h2', null, titulo), aviso, form);
   }
 
+  /**
+   * Coordenação: "corrigir data" abre ali mesmo a data (e a hora) com Salvar e Cancelar, sem excluir e lançar de novo.
+   * rotulo: "do atendimento", "da retomada".
+   */
+  function botaoCorrigirData(rotulo, valores, api, id, comHora) {
+    var navegacao = estado.navegacao;
+    var caixa = h('span', { class: 'corrigir-data' });
+    var abrirEdicao = h('button', { class: 'link', type: 'button', title: 'Corrigir a data ' + rotulo }, 'corrigir data');
+    caixa.appendChild(abrirEdicao);
+    abrirEdicao.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      var data = h('input', { name: 'data', type: 'date', value: String(valores.data || '').slice(0, 10), max: estado.cad.hoje, required: true });
+      var hora = comHora ? h('input', { name: 'hora', type: 'time', value: valores.hora || '', required: true }) : null;
+      var salvar = h('button', { class: 'btn', type: 'submit' }, 'Salvar');
+      var cancelar = h('button', { class: 'link', type: 'button' }, 'cancelar');
+      var form = h('form', null, data, hora, salvar, cancelar);
+      cancelar.addEventListener('click', function () { caixa.replaceChild(abrirEdicao, form); });
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var dados = Object.assign(lerFormulario(form), { id: id });
+        if (!confirm('Corrigir a data ' + rotulo + ' para ' + dataBr(dados.data) + (dados.hora ? ' às ' + dados.hora : '') + '?')) return;
+        enviar(salvar, chamar(api, dados), 'Data corrigida.')
+          .then(function (det) { if (navegacao === estado.navegacao) desenharAtendimento(det); }).catch(function () {});
+      });
+      caixa.replaceChild(form, abrirEdicao);
+      data.focus();
+    });
+    return caixa;
+  }
+
   function botaoExcluir(api, id) {
     var navegacao = estado.navegacao;
     var b = h('button', { class: 'link perigo', type: 'button', title: 'Excluir' }, 'excluir');
@@ -1846,7 +1879,8 @@
           h('td', null, at.justificativa_nome || '—'),
           h('td', null, prazosInterconsultaNoHistorico(at)),
           h('td', { class: 'suave' }, at.observacao || ''),
-          h('td', null, botaoExcluir('apiExcluirAtendimento', at.id)));
+          h('td', null, botaoExcluir('apiExcluirAtendimento', at.id), ehCoordenacao()
+            ? botaoCorrigirData('do atendimento', { data: at.data, hora: at.hora }, 'apiCorrigirDataAtendimento', at.id, true) : null));
       }))));
     return bloco;
   }

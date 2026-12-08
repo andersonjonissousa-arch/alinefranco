@@ -77,6 +77,26 @@ function registrarDescricaoDaAvaliacao_(adm, atendimento, descricao, usuario) {
 }
 
 /**
+ * A data de um atendimento foi corrigida: a descrição inicial fica com o 1º atendimento da internação
+ * (data, hora e unidade dele), mesmo que outro atendimento tenha passado a ser o primeiro.
+ */
+function ajustarDescricaoDaAvaliacao_(admissaoId) {
+  var primeiro = listar('ATENDIMENTOS').filter(function (a) { return a.admissao_id === admissaoId; })
+    .sort(function (a, b) { return dataHora(a.data, a.hora).localeCompare(dataHora(b.data, b.hora)); })[0];
+  if (!primeiro) return;
+  listar('DESCRICOES_DEMANDA').filter(function (d) {
+    return d.admissao_id === admissaoId && d.origem === ORIGENS_DESCRICAO.avaliacao && !d.excluido_em;
+  }).forEach(function (d) {
+    var campos = { data: normalizarData(primeiro.data), hora: normalizarHora(primeiro.hora), unidade_id: primeiro.unidade_id, atendimento_id: primeiro.id };
+    var mudou = Object.keys(campos).some(function (c) {
+      return String(c === 'data' ? normalizarData(d[c]) : c === 'hora' ? normalizarHora(d[c]) : d[c]) !== String(campos[c]);
+    });
+    if (mudou) atualizar('DESCRICOES_DEMANDA', d.id, campos);
+  });
+  sincronizarDescricaoAtual_(admissaoId);
+}
+
+/**
  * O atendimento com a descrição inicial foi excluído. Se a internação tem outros atendimentos, a descrição
  * passa para o novo 1º atendimento (data, hora e unidade dele); se não tem, deixa de contar.
  */

@@ -2514,3 +2514,112 @@ test('"AÇÃO DE HUMANIZAÇÃO" fica nas atividades de equipe (com unidade) e sa
   const antiga = c.secoes.find(s => s.titulo === 'Atividades gerenciais').linhas.find(l => l.rotulo === 'AÇÃO DE HUMANIZAÇÃO');
   assert.equal(antiga.total, 1, 'O registro antigo como gerencial continua contado');
 });
+
+test('retomada registrada com a data de hoje por engano: a coordenação corrige a data e o atendimento entra (caso de 08/12)', () => {
+  const { ctx, google, admitir, atender, desfecho, paciente } = sistemaComAdmissao();
+  const adm = admitir().dados.admissao;
+  assert.equal(atender(adm).ok, true);
+  ctx.novaExecucao();
+  assert.equal(ctx.apiSalvarDesfechoAdmissao({ id: adm.id, desfecho_id: desfecho('ALTA PSICOLÓGICA').id, data_desfecho: '2026-10-15' }).ok, true);
+  // Retomada de 16/10 lançada em 19/10 com a data do dia.
+  ctx.novaExecucao();
+  assert.equal(ctx.apiRetomarAcompanhamento({ id: adm.id, data: '2026-10-19' }).ok, true);
+  const recusado = atender(adm, { data: '2026-10-16', hora: '23:59' });
+  assert.match(recusado.erro, /antes da retomada do acompanhamento \(19\/10\/2026\)/, 'A mensagem mostra a data que o sistema tem');
+
+  // Só a coordenação corrige.
+  ctx.comTrava(() => ctx.inserir('PROFISSIONAIS', { nome: 'RENATA', email: 'renata@exemplo.com', categoria: 'PROFISSIONAL DA EMPRESA', perfil: 'PROFISSIONAL', ativo: 'SIM' }));
+  google.sessao.email = 'renata@exemplo.com';
+  ctx.novaExecucao();
+  assert.match(ctx.apiCorrigirDataRetomada({ id: adm.id, data: '2026-10-16' }).erro, /Somente a coordenação/);
+  google.sessao.email = 'coordenacao@exemplo.com';
+
+  ctx.novaExecucao();
+  assert.match(ctx.apiCorrigirDataRetomada({ id: adm.id, data: '2026-10-14' }).erro, /antes do desfecho anterior \(15\/10\/2026\)/);
+  ctx.novaExecucao();
+  assert.match(ctx.apiCorrigirDataRetomada({ id: adm.id, data: '2026-10-21' }).erro, /futuro/);
+  ctx.novaExecucao();
+  const r = ctx.apiCorrigirDataRetomada({ id: adm.id, data: '2026-10-16' });
+  assert.equal(r.ok, true, r.erro);
+  assert.equal(r.dados.admissao.retomado_em, '2026-10-16');
+  assert.match(r.dados.admissao.observacoes, /retomado em 16\/10\/2026/);
+  assert.doesNotMatch(r.dados.admissao.observacoes, /19\/10\/2026/);
+
+  const ok = atender(adm, { data: '2026-10-16', hora: '23:59' });
+  assert.equal(ok.ok, true, ok.erro);
+  ctx.novaExecucao();
+  assert.match(ctx.apiCorrigirDataRetomada({ id: adm.id, data: '2026-10-17' }).erro, /depois do primeiro atendimento registrado após ela \(16\/10\/2026\)/);
+
+  // Histórico e registro de alterações.
+  ctx.novaExecucao();
+  const eventos = ctx.apiHistoricoPaciente(paciente.id).dados.internacoes[0].eventos;
+  assert.deepEqual(eventos.filter(e => e.tipo === 'RETOMADA').map(e => e.data).join(), '2026-10-16');
+  const alteracao = ctx.listar('AUDITORIA').find(a => a.tabela === 'ADMISSOES' && a.acao === 'ALTERAÇÃO' && String(a.dados).includes('2026-10-16'));
+  assert.ok(alteracao, 'A correção fica no registro de alterações');
+  assert.equal(alteracao.email, 'coordenacao@exemplo.com');
+});
+
+test('histórico: a data da última retomada vale pelo retomado_em, mesmo com a nota editada à mão', () => {
+  const { ctx, admitir, atender, desfecho, paciente } = sistemaComAdmissao();
+  const adm = admitir().dados.admissao;
+  atender(adm);
+  ctx.novaExecucao();
+  ctx.apiSalvarDesfechoAdmissao({ id: adm.id, desfecho_id: desfecho('ALTA PSICOLÓGICA').id, data_desfecho: '2026-10-15' });
+  ctx.novaExecucao();
+  ctx.apiRetomarAcompanhamento({ id: adm.id, data: '2026-10-19' });
+  ctx.novaExecucao();
+  const atual = ctx.buscarPorId('ADMISSOES', adm.id);
+  ctx.comTrava(() => ctx.atualizar('ADMISSOES', adm.id, { observacoes: atual.observacoes.replace('19/10/2026', '16/10/2026') }));
+  ctx.novaExecucao();
+  const eventos = ctx.apiHistoricoPaciente(paciente.id).dados.internacoes[0].eventos;
+  assert.equal(eventos.filter(e => e.tipo === 'RETOMADA').map(e => e.data).join(), '2026-10-19');
+});
+
+test('coordenação corrige data e hora do atendimento: interconsulta, descrição da demanda, ciclo e permissões', () => {
+  const sis = sistemaComAdmissao();
+  const { ctx, google, admitir, atender, desfecho } = sis;
+  const adm = admitir().dados.admissao;
+  const i = solicitar(sis, adm, { data_solicitacao: '2026-10-19', hora_solicitacao: '08:00' }).dados.interconsultas[0];
+  const primeiro = atender(adm, { data: '2026-10-19', hora: '10:00', interconsulta_id: i.id }).dados.atendimentos[0];
+  const segundo = atender(adm, { data: '2026-10-20', hora: '10:00' }).dados.atendimentos.find(a => a.id !== primeiro.id);
+  const corrigir = (at, data, hora) => { ctx.novaExecucao(); return ctx.apiCorrigirDataAtendimento({ id: at.id, data, hora }); };
+
+  assert.match(corrigir(primeiro, '2026-10-19', '07:00').erro, /antes da solicitação \(19\/10\/2026 08:00\)/);
+  assert.match(corrigir(segundo, '2026-10-21', '10:00').erro, /futuro/);
+  assert.match(corrigir(segundo, '2026-10-08', '10:00').erro, /antes da admissão/);
+  assert.match(corrigir(segundo, '2026-10-20', '').erro, /Informe a hora/);
+
+  ctx.comTrava(() => ctx.inserir('PROFISSIONAIS', { nome: 'PSI', email: 'psi@exemplo.com', categoria: 'PROFISSIONAL DA EMPRESA', perfil: 'PROFISSIONAL', ativo: 'SIM' }));
+  google.sessao.email = 'psi@exemplo.com';
+  assert.match(corrigir(segundo, '2026-10-19', '09:00').erro, /Somente a coordenação/);
+  google.sessao.email = 'coordenacao@exemplo.com';
+
+  // O 1º atendimento passa para depois do segundo: a descrição inicial acompanha quem ficou em primeiro.
+  const r = corrigir(primeiro, '2026-10-20', '11:00');
+  assert.equal(r.ok, true, r.erro);
+  const corrigido = r.dados.atendimentos.find(a => a.id === primeiro.id);
+  assert.equal(corrigido.data, '2026-10-20');
+  assert.equal(corrigido.hora, '11:00');
+  assert.equal(r.dados.admissao.primeiro_atendimento, '2026-10-20');
+  ctx.novaExecucao();
+  const avaliacao = ctx.listar('DESCRICOES_DEMANDA').filter(d => d.admissao_id === adm.id && d.origem === 'AVALIAÇÃO');
+  assert.equal(avaliacao.length, 1);
+  assert.equal(avaliacao[0].atendimento_id, segundo.id);
+  assert.equal(ctx.normalizarHora(avaliacao[0].hora), '10:00');
+  ctx.novaExecucao();
+  const resp = ctx.listarInterconsultas_().find(x => x.id === i.id);
+  assert.equal(resp.momento_resposta, '2026-10-20 11:00', 'A interconsulta passa a ter a resposta na nova data');
+  ctx.novaExecucao();
+  assert.ok(ctx.listar('AUDITORIA').some(a => a.tabela === 'ATENDIMENTOS' && a.acao === 'ALTERAÇÃO' && a.registro_id === primeiro.id));
+
+  // Depois de uma retomada, o atendimento do novo ciclo não volta para antes dela (e o antigo não passa para depois).
+  ctx.novaExecucao();
+  vm.runInContext("hoje = function () { return '2026-10-26'; }; agora = function () { return '2026-10-26 12:00'; }", ctx);
+  ctx.apiSalvarDesfechoAdmissao({ id: adm.id, desfecho_id: desfecho('ALTA PSICOLÓGICA').id, data_desfecho: '2026-10-21' });
+  ctx.novaExecucao();
+  ctx.apiRetomarAcompanhamento({ id: adm.id, data: '2026-10-23' });
+  const novo = atender(adm, { data: '2026-10-24', hora: '09:00' }).dados.atendimentos.find(a => a.data === '2026-10-24');
+  assert.match(corrigir(novo, '2026-10-22', '09:00').erro, /antes da retomada do acompanhamento \(23\/10\/2026\)/);
+  assert.match(corrigir(segundo, '2026-10-22', '09:00').erro, /antes da retomada do acompanhamento e não pode passar de 21\/10\/2026/);
+  assert.equal(corrigir(novo, '2026-10-23', '15:00').ok, true);
+});

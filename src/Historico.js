@@ -98,9 +98,12 @@ function eventosDaInternacao_(det) {
 
   // Cada retomada deixa uma nota nas observações da admissão; a última também fica em retomado_em.
   var notas = String(adm.observacoes || '').match(/Acompanhamento retomado em \d{2}\/\d{2}\/\d{4} por [^\n(]+\(desfecho anterior: [^\n]*?\)\./g) || [];
-  notas.forEach(function (nota) {
+  // A data da última vale pelo retomado_em, que é a que o sistema usa (a nota pode ter sido editada à mão).
+  var retomadoEm = normalizarData(adm.retomado_em);
+  notas.forEach(function (nota, n) {
     var m = /em (\d{2})\/(\d{2})\/(\d{4}) por ([^(]+?) \(desfecho anterior: (.*?) em/.exec(nota);
-    if (m) incluir('RETOMADA', m[3] + '-' + m[2] + '-' + m[1], '', { profissional_nome: m[4], desfecho_anterior: m[5] });
+    var data = m && n === notas.length - 1 && retomadoEm ? retomadoEm : m && m[3] + '-' + m[2] + '-' + m[1];
+    if (m) incluir('RETOMADA', data, '', { profissional_nome: m[4], desfecho_anterior: m[5] });
   });
   if (!notas.length && adm.retomado_em) incluir('RETOMADA', normalizarData(adm.retomado_em), '', { profissional_nome: '', desfecho_anterior: '' });
 

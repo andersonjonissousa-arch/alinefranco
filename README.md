@@ -159,6 +159,15 @@ alterações. Se o paciente já tem outra internação aberta, a antiga não rea
 use Pacientes > histórico > "Abrir esta internação", ou o filtro "Todos" em Atendimentos. Ao registrar um desfecho, a tela
 pergunta com o nome e o prontuário do paciente, para evitar trocar com um homônimo.
 
+## Corrigir a data de um atendimento ou da retomada
+
+A coordenação vê **corrigir data** ao lado de cada atendimento (data e hora) e de "Acompanhamento retomado em", na tela
+da internação, sem precisar excluir e lançar de novo. O atendimento continua no mesmo ciclo (antes ou depois da retomada),
+não fica antes da admissão, no futuro, depois do desfecho, nem antes da interconsulta que responde. A retomada não fica
+antes do desfecho anterior nem depois do primeiro atendimento após ela; a nota nas observações acompanha a data nova.
+Prazos, resposta da interconsulta e descrição da demanda do 1º atendimento são recalculados, e a correção fica no
+registro de alterações. A data da retomada começa vazia no formulário, para não ficar a de hoje sem querer.
+
 ## Registro de alterações
 
 Tudo o que é incluído, alterado ou excluído pelo sistema fica registrado na aba **AUDITORIA**, gravada junto com

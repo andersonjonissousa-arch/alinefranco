@@ -23,6 +23,7 @@ class Elemento {
   }
   get isConnected() { return Boolean(this.raiz || (this.parentNode && this.parentNode.isConnected)); }
   appendChild(filho) { this.children.push(filho); filho.parentNode = this; return filho; }
+  replaceChild(novo, antigo) { const i = this.children.indexOf(antigo); this.children[i] = novo; novo.parentNode = this; return antigo; }
   setAttribute(nome, valor) {
     if (['disabled', 'hidden', 'checked', 'selected', 'open'].includes(nome)) this[nome] = true;
     else if (nome.startsWith('data-')) this.dataset[nome.slice(5)] = String(valor);

@@ -487,6 +487,113 @@ function apiRetomarAcompanhamento(dados) {
   });
 }
 
+/** 'AAAA-MM-DD' → 'DD/MM/AAAA', para as mensagens. */
+function dataBr_(iso) {
+  return String(iso || '').split('-').reverse().join('/');
+}
+
+/** Data do desfecho que a retomada atual reabriu (o último já substituído, até a data da retomada). */
+function desfechoAntesDaRetomada_(adm, retomada) {
+  return listar('DESFECHOS_REGISTRADOS').filter(function (d) {
+    return d.admissao_id === adm.id && d.vigente === 'NÃO' && normalizarData(d.data) <= retomada;
+  }).reduce(function (m, d) { return normalizarData(d.data) > m ? normalizarData(d.data) : m; }, '');
+}
+
+/**
+ * Coordenação corrige a data da retomada do acompanhamento, sem desfazer e retomar de novo (pedido de 08/12).
+ * Ajusta retomado_em (que vale para os prazos e para a data mínima dos atendimentos) e a nota nas observações.
+ */
+function apiCorrigirDataRetomada(dados) {
+  return responderGravando(function () {
+    exigirCoordenacao();
+    dados = dados || {};
+    var adm = buscarPorId('ADMISSOES', dados.id);
+    if (!adm) throw new Error('Admissão não encontrada.');
+    var atual = normalizarData(adm.retomado_em);
+    if (!atual) throw new Error('Esta internação não tem retomada de acompanhamento.');
+    var data = normalizarData(dados.data);
+    if (!data) throw new Error('Informe a data da retomada.');
+    if (data > hoje()) throw new Error('A data não pode estar no futuro.');
+    var anterior = desfechoAntesDaRetomada_(adm, atual);
+    if (anterior && data < anterior) throw new Error('A retomada não pode ser antes do desfecho anterior (' + dataBr_(anterior) + ').');
+    var primeiroDepois = listar('ATENDIMENTOS').filter(function (a) {
+      return a.admissao_id === adm.id && normalizarData(a.data) >= atual;
+    }).reduce(function (m, a) { return !m || normalizarData(a.data) < m ? normalizarData(a.data) : m; }, '');
+    if (primeiroDepois && data > primeiroDepois) {
+      throw new Error('A retomada não pode ser depois do primeiro atendimento registrado após ela (' + dataBr_(primeiroDepois) + ').');
+    }
+    if (adm.data_desfecho && data > normalizarData(adm.data_desfecho)) {
+      throw new Error('A retomada não pode ser depois do desfecho atual (' + dataBr_(normalizarData(adm.data_desfecho)) + ').');
+    }
+    var campos = { retomado_em: data };
+    // A nota da última retomada nas observações passa a ter a data corrigida.
+    var obs = String(adm.observacoes || '');
+    var marca = 'Acompanhamento retomado em ';
+    var pos = obs.lastIndexOf(marca);
+    if (pos !== -1 && /^\d{2}\/\d{2}\/\d{4}/.test(obs.slice(pos + marca.length))) {
+      campos.observacoes = obs.slice(0, pos + marca.length) + dataBr_(data) + obs.slice(pos + marca.length + 10);
+    }
+    if (data === atual && campos.observacoes === undefined) return detalheAdmissao(adm);
+    atualizar('ADMISSOES', adm.id, campos);
+    return detalheAdmissao(recalcularAdmissao(adm.id));
+  });
+}
+
+/**
+ * Coordenação corrige a data e a hora de um atendimento, sem excluir e lançar de novo (pedido de 08/12).
+ * O atendimento continua no mesmo ciclo (antes ou depois da retomada) e, se responde a uma interconsulta,
+ * não pode ficar antes da solicitação. Prazos, interconsulta e descrição da demanda são recalculados.
+ */
+function apiCorrigirDataAtendimento(dados) {
+  return responderGravando(function () {
+    exigirCoordenacao();
+    dados = dados || {};
+    var at = buscarPorId('ATENDIMENTOS', dados.id);
+    if (!at) throw new Error('Atendimento não encontrado.');
+    var adm = buscarPorId('ADMISSOES', at.admissao_id);
+    if (!adm) throw new Error('Admissão não encontrada.');
+    var data = normalizarData(dados.data);
+    var hora = normalizarHora(dados.hora);
+    if (!data) throw new Error('Informe a data.');
+    if (!hora) throw new Error('Informe a hora do atendimento.');
+    var dataAntiga = normalizarData(at.data);
+    if (data === dataAntiga && hora === normalizarHora(at.hora)) return detalheAdmissao(adm);
+    if (dataHora(data, hora) > agora()) throw new Error('O atendimento não pode estar no futuro.');
+    if (data < normalizarData(adm.data_admissao)) throw new Error('A data não pode ser antes da admissão.');
+    var retomada = normalizarData(adm.retomado_em);
+    var noCicloAtual = !retomada || dataAntiga >= retomada;
+    if (retomada && noCicloAtual && data < retomada) {
+      throw new Error('A data não pode ser antes da retomada do acompanhamento (' + dataBr_(retomada) +
+        '). Se a retomada foi antes, corrija primeiro a data da retomada.');
+    }
+    if (!noCicloAtual) {
+      var anterior = desfechoAntesDaRetomada_(adm, retomada);
+      var limite = anterior || retomada;
+      if (data > limite || data >= retomada) {
+        throw new Error('Este atendimento é de antes da retomada do acompanhamento e não pode passar de ' + dataBr_(limite) + '.');
+      }
+    }
+    if (noCicloAtual && adm.data_desfecho && data > normalizarData(adm.data_desfecho)) {
+      throw new Error('O atendimento não pode ser depois do desfecho (' + dataBr_(normalizarData(adm.data_desfecho)) + ').');
+    }
+    listarInterconsultas_().filter(function (i) { return i.atendimento_id === at.id; }).forEach(function (i) {
+      if (dataHora(data, hora) < dataHora(i.data_solicitacao, i.hora_solicitacao)) {
+        throw new Error('Este atendimento responde a uma interconsulta e não pode ser antes da solicitação (' +
+          dataBr_(normalizarData(i.data_solicitacao)) + (i.hora_solicitacao ? ' ' + normalizarHora(i.hora_solicitacao) : '') + ').');
+      }
+    });
+    var campos = { data: data, hora: hora };
+    // Unidade escolhida automaticamente pela localização na data: acompanha a nova data. Escolhida à mão, fica.
+    if (String(at.unidade_id) === String(unidadeNaData_(adm, dataAntiga, normalizarHora(at.hora)))) {
+      var unidade = unidadeNaData_(adm, data, hora);
+      if (String(unidade) !== String(at.unidade_id)) campos.unidade_id = unidade;
+    }
+    atualizar('ATENDIMENTOS', at.id, campos);
+    ajustarDescricaoDaAvaliacao_(adm.id);
+    return detalheAdmissao(recalcularAdmissao(adm.id));
+  });
+}
+
 /** Profissional informado na tela ou, se não vier, quem está logado. */
 function profissionalDoRegistro(id, usuario) {
   if (!id || id === usuario.id) return usuario;
@@ -509,7 +616,9 @@ function validarDataRegistro(data, adm) {
   if (!data) throw new Error('Informe a data.');
   if (data > hoje()) throw new Error('A data não pode estar no futuro.');
   if (data < normalizarData(adm.data_admissao)) throw new Error('A data não pode ser antes da admissão.');
-  if (adm.retomado_em && data < normalizarData(adm.retomado_em)) throw new Error('A data não pode ser antes da retomada do acompanhamento.');
+  if (adm.retomado_em && data < normalizarData(adm.retomado_em)) {
+    throw new Error('A data não pode ser antes da retomada do acompanhamento (' + dataBr_(normalizarData(adm.retomado_em)) + ').');
+  }
 }
 
 function inteiroEntre(valor, min, max, padrao) {
